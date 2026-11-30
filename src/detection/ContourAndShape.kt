@@ -28,8 +28,7 @@ fun analyzeShape(candidate: ConnectedComponent): ShapeAnalysis {
     return ShapeAnalysis(candidate, shape, corners)
 }
 
-fun checkContourAndShape(candidatePreview: BufferedImage, candidates: List<ConnectedComponent>): ProcessingStage {
-    val analyses = candidates.map(::analyzeShape)
+fun checkContourAndShape(candidatePreview: BufferedImage, analyses: List<ShapeAnalysis>): ProcessingStage {
     val result = BufferedImage(candidatePreview.width, candidatePreview.height, BufferedImage.TYPE_INT_ARGB)
     val graphics = result.createGraphics()
     try {
