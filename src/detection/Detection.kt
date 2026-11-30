@@ -96,17 +96,20 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
             StageImage("5. Bereiche · Gelb", yellowPreview)
         )
 
-        val result = drawCandidateBoxes(original, redCandidates + yellowCandidates)
-        for (stage in listOf(
-            checkContourAndShape(result, redCandidates + yellowCandidates),
-            orientCandidates(result),
-            checkDetailsAndText(result),
-            classifyCandidates(result)
-        )) {
+        val candidates = redCandidates + yellowCandidates
+        val result = drawCandidateBoxes(original, candidates)
+        val analyses = candidates.map(::analyzeShape)
+        val shapeStage = checkContourAndShape(result, analyses)
+        publish(shapeStage.message, *shapeStage.images.toTypedArray())
+
+        val orientationStage = orientCandidates(original, analyses)
+        publish(orientationStage.message, *orientationStage.images.toTypedArray())
+
+        for (stage in listOf(checkDetailsAndText(result), classifyCandidates(result))) {
             publish(stage.message, *stage.images.toTypedArray())
         }
         publish(
-            "Farbliche Kandidaten auf dem Original. Formhinweise in Schritt 6; Details und Zuordnung zu den vier Schildtypen sind noch offen.",
+            "Farbliche Kandidaten auf dem Original. Formhinweise in Schritt 6, Objektorientierung in Schritt 7; Details und Zuordnung zu den vier Schildtypen sind noch offen.",
             StageImage("10. Ergebnis · Kandidaten auf Original", result)
         )
     } finally {
