@@ -3,8 +3,8 @@ package detection
 import java.awt.Color
 import java.awt.image.BufferedImage
 
-// Für Binärmasken: Schwarz = 0, Weiß = 255.
-// Strukturelement: vollständiges 3×3-Feld einschließlich des Bezugspunkts.
+// Für Binärmasken: Schwarz = 0, Weiß = 255. Der Radius steht in erkennung.properties.
+// Radius 1 entspricht einem vollständigen 3×3-Feld einschließlich des Bezugspunkts.
 fun dilate(mask: BufferedImage): BufferedImage = applyRankFilter(mask, useMaximum = true)
 
 fun erode(mask: BufferedImage): BufferedImage = applyRankFilter(mask, useMaximum = false)
@@ -16,6 +16,7 @@ fun closeMask(mask: BufferedImage): BufferedImage = erode(dilate(mask))
 fun openMask(mask: BufferedImage): BufferedImage = dilate(erode(mask))
 
 private fun applyRankFilter(mask: BufferedImage, useMaximum: Boolean): BufferedImage {
+    val radius = RecognitionSettings.morphologyRadius
     val width = mask.width
     val height = mask.height
     val result = BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY)
@@ -28,8 +29,8 @@ private fun applyRankFilter(mask: BufferedImage, useMaximum: Boolean): BufferedI
 
             // Am Bildrand nur vorhandene Nachbarn berücksichtigen.
             // So wird ein weißer Rand bei der Erosion nicht künstlich schwarz.
-            for (neighborY in maxOf(0, y - 1)..minOf(height - 1, y + 1)) {
-                for (neighborX in maxOf(0, x - 1)..minOf(width - 1, x + 1)) {
+            for (neighborY in maxOf(0, y - radius)..minOf(height - 1, y + radius)) {
+                for (neighborX in maxOf(0, x - radius)..minOf(width - 1, x + radius)) {
                     val neighborValue = pixels[neighborY * width + neighborX] and 0xff
                     selectedValue = if (useMaximum) {
                         maxOf(selectedValue, neighborValue)

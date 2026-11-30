@@ -4,15 +4,18 @@ import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.util.concurrent.Executors
 
+/** Ein Vorschaubild mit Titel für einen Verarbeitungsschritt. */
 data class StageImage(val title: String, val image: BufferedImage)
 
+/** Alle gleichzeitig angezeigten Bilder und die Erklärung einer Timeline-Phase. */
 data class ProcessingStage(
     val images: List<StageImage>,
     val message: String
 )
 
-/** Processes red and yellow in the same phase, then provides the finished phase to the timeline. */
+/** Führt alle zehn Schritte aus und sendet jede fertige Vorschau sofort an die Timeline. */
 fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
+    // Rot und Gelb lassen sich unabhängig berechnen; zwei Threads verkürzen diese Phasen.
     val workers = Executors.newFixedThreadPool(2)
     try {
         fun <T> both(red: () -> T, yellow: () -> T): Pair<T, T> {
@@ -27,6 +30,7 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
             }
         }
 
+        // Gleiche Quellbilder werden für aufeinanderfolgende Platzhalter nicht erneut skaliert.
         var previousImage: BufferedImage? = null
         var previousThumbnail: BufferedImage? = null
         fun preview(image: BufferedImage): BufferedImage {
@@ -38,7 +42,7 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
         }
 
         fun publish(message: String, vararg images: StageImage) {
-            // The two colour previews are independent and can be scaled in parallel.
+            // Bei zwei Farbbildern entstehen beide Vorschauen parallel.
             val previews = if (images.size == 2) {
                 val (red, yellow) = both(
                     { thumbnail(images[0].image) },
@@ -46,7 +50,8 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
                 )
                 listOf(images[0].copy(image = red), images[1].copy(image = yellow))
             } else {
-                // TODO steps reuse the same candidate preview without scaling it again.
+                // Bei einem Bild liefert preview() die schon skalierte Fassung zurück,
+                // falls mehrere Schritte dieselbe Bildinstanz als Vorschau verwenden.
                 images.map { it.copy(image = preview(it.image)) }
             }
             onStage(ProcessingStage(previews, message))
@@ -56,7 +61,8 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
 
         val (redMask, yellowMask) = createColorMasks(original)
         publish(
-            "HSV-Farbfilter: Rot 330–360°/0–20°, Gelb 30–60°. Weiß bedeutet Farb-Kandidat.",
+            "HSV-Farbfilter: Rot ${RecognitionSettings.redHueHigh}–360°/0–${RecognitionSettings.redHueLow}°, " +
+                "Gelb ${RecognitionSettings.yellowHueMin}–${RecognitionSettings.yellowHueMax}°. Weiß bedeutet Farb-Kandidat.",
             StageImage("2. Farbfilter · Rot", redMask),
             StageImage("2. Farbfilter · Gelb", yellowMask)
         )
@@ -66,7 +72,8 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
             { dilate(yellowMask) }
         )
         publish(
-            "Dilatation: Maximum im 3×3-Feld; weiße Bereiche wachsen.",
+            "Dilatation: Maximum im ${RecognitionSettings.morphologyRadius * 2 + 1}×" +
+                "${RecognitionSettings.morphologyRadius * 2 + 1}-Feld; weiße Bereiche wachsen.",
             StageImage("3. Dilatation · Rot", dilatedRed),
             StageImage("3. Dilatation · Gelb", dilatedYellow)
         )
@@ -105,18 +112,26 @@ fun processStages(original: BufferedImage, onStage: (ProcessingStage) -> Unit) {
         val orientationStage = orientCandidates(original, analyses)
         publish(orientationStage.message, *orientationStage.images.toTypedArray())
 
-        for (stage in listOf(checkDetailsAndText(result), classifyCandidates(result))) {
-            publish(stage.message, *stage.images.toTypedArray())
-        }
+        // Form, Objektorientierung und Innenmerkmale gehören jeweils zum selben Kandidaten.
+        val details = analyses.map { analyzeDetails(original, analyzeOrientation(it)) }
+        val detailStage = checkDetailsAndText(original, details)
+        publish(detailStage.message, *detailStage.images.toTypedArray())
+
+        // Nur Kandidaten mit einer vollständigen, widerspruchsfreien Regel bekommen ein Schildlabel.
+        val classified = details.map(::classifyCandidate)
+        val classificationStage = classifyCandidates(original, classified)
+        publish(classificationStage.message, *classificationStage.images.toTypedArray())
         publish(
-            "Farbliche Kandidaten auf dem Original. Formhinweise in Schritt 6, Objektorientierung in Schritt 7; Details und Zuordnung zu den vier Schildtypen sind noch offen.",
-            StageImage("10. Ergebnis · Kandidaten auf Original", result)
+            "Ergebnis: ${classified.count { it.type != SignType.UNKNOWN }} von ${classified.size} Kandidaten einem Schildtyp zugeordnet. " +
+                "Nur diese Zuordnungen sind markiert; unbestimmte Bereiche bleiben ohne Schildlabel.",
+            StageImage("10. Ergebnis · erkannte Schilder", classificationStage.images.single().image)
         )
     } finally {
         workers.shutdownNow()
     }
 }
 
+/** Begrenzt nur die Anzeigegröße; die Algorithmen arbeiten zuvor mit den Originalpixeln. */
 private fun thumbnail(image: BufferedImage): BufferedImage {
     val scale = minOf(1.0, minOf(1200.0 / image.width, 600.0 / image.height))
     val width = (image.width * scale).toInt().coerceAtLeast(1)

@@ -5,15 +5,18 @@ import java.awt.image.BufferedImage
 
 enum class CandidateColor { RED, YELLOW }
 
+/** Bildkoordinate eines Randpixels; Ursprung ist links oben. */
 data class PixelPoint(val x: Int, val y: Int)
 
-/** A small absolute floor plus a modest image-size adjustment for camera photos. */
+/** Mindestfläche mit absoluter Untergrenze und Anpassung an die Bildgröße. */
 fun minimumComponentArea(width: Int, height: Int): Int {
     require(width > 0 && height > 0)
-    return maxOf(64, (width.toLong() * height / 50_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+    return maxOf(RecognitionSettings.minAreaPixels,
+        (width.toLong() * height / RecognitionSettings.areaImageDivisor).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
 }
 
-// Bounding box coordinates refer to the original image, including its top-left pixel.
+/** Begrenzungsrahmen, Fläche und Randpunkte einer zusammenhängenden Farbregion. */
+// Die Koordinaten beziehen sich auf das Originalbild und enthalten das Pixel links oben.
 data class ConnectedComponent(
     val color: CandidateColor,
     val x: Int,
@@ -24,7 +27,7 @@ data class ConnectedComponent(
     val contour: List<PixelPoint> = emptyList()
 )
 
-/** Groups white pixels in a binary mask using 8-neighbour connectivity. */
+/** Fasst weiße Pixel mit Breitensuche über die 8er-Nachbarschaft zusammen. */
 fun findConnectedComponents(
     mask: BufferedImage,
     color: CandidateColor,
@@ -50,6 +53,7 @@ fun findConnectedComponents(
         var top = start / width
         var bottom = top
 
+        // queue enthält die zusammenhängenden Pixel; visited verhindert doppeltes Einfügen.
         while (head < tail) {
             val current = queue[head++]
             val x = current % width
@@ -71,6 +75,7 @@ fun findConnectedComponents(
         }
 
         if (tail >= minArea) {
+            // Nur behaltene Regionen brauchen Randpixel für die spätere Polygonanalyse.
             val contour = ArrayList<PixelPoint>()
             for (position in 0 until tail) {
                 val pixel = queue[position]
@@ -91,7 +96,7 @@ fun findConnectedComponents(
     return components
 }
 
-/** Draws candidate boxes on a copy; the source image stays available for later steps. */
+/** Zeichnet Begrenzungsrahmen auf einer Kopie; die Originalpixel bleiben erhalten. */
 fun drawCandidateBoxes(original: BufferedImage, candidates: List<ConnectedComponent>): BufferedImage {
     val result = BufferedImage(original.width, original.height, BufferedImage.TYPE_INT_ARGB)
     val graphics = result.createGraphics()

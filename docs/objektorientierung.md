@@ -1,5 +1,7 @@
 # Schritt 7 · Objektorientierung der Schildkandidaten
 
+Die Zahlen in diesem Dokument sind die Ausgangswerte. Die aktuell verwendeten Grenzen stehen zentral in `erkennung.properties`; Änderungen über **Einstellungen → Anwenden** gelten sofort, auch für das aktuell angezeigte Bild.
+
 ## Datenfluss
 
 Der JPEG-Loader wertet beim Einlesen die EXIF-Orientierung aus und dreht oder spiegelt das gesamte Bild. Farbfilter, Zusammenhangskomponenten und Polygonanalyse arbeiten anschließend in diesem korrigierten Bildkoordinatensystem. Darin wächst x nach rechts und y nach unten.

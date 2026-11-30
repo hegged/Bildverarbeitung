@@ -18,6 +18,7 @@ import javax.swing.JTextArea
 import javax.swing.KeyStroke
 import javax.swing.SwingWorker
 
+/** Steuert die Bilderfolge und zeigt die im Hintergrund berechneten Schritte an. */
 class ProcessingWindow(private val inputDirectory: File, private val imageFiles: List<File>) : JFrame("Bildverarbeitung – Verarbeitungsschritte") {
     private var imageIndex = -1
     private var isBusy = false
@@ -30,6 +31,7 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
         isFocusable = false
     }
     private val nextImageButton = JButton("Nächstes Bild").apply { isVisible = false }
+    private val settingsButton = JButton("Einstellungen")
     private val timeline = TimelinePanel { _, stage ->
         statusText.text = stage.message
         updateNextImageButton()
@@ -40,7 +42,10 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
         minimumSize = Dimension(700, 450)
         layout = BorderLayout(10, 10)
         (contentPane as JComponent).border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
-        add(titleLabel, BorderLayout.NORTH)
+        add(JPanel(BorderLayout(8, 0)).apply {
+            add(titleLabel, BorderLayout.CENTER)
+            add(settingsButton, BorderLayout.EAST)
+        }, BorderLayout.NORTH)
         add(timeline, BorderLayout.CENTER)
         add(JPanel(BorderLayout(8, 8)).apply {
             add(statusText, BorderLayout.CENTER)
@@ -48,6 +53,7 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
         }, BorderLayout.SOUTH)
 
         nextImageButton.addActionListener { loadNextImage() }
+        settingsButton.addActionListener { openSettings() }
         nextImageButton.isFocusable = false
         registerKey(KeyEvent.VK_LEFT, "previousStep") { timeline.showPrevious() }
         registerKey(KeyEvent.VK_RIGHT, "nextStep") { timeline.showNext() }
@@ -74,6 +80,7 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
         })
     }
 
+    /** Das nächste Bild darf erst nach dem letzten fertig berechneten Schritt gestartet werden. */
     private fun updateNextImageButton() {
         val atResult = processingComplete && timeline.isAtLastStage
         nextImageButton.isVisible = atResult
@@ -83,8 +90,31 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
 
     private fun loadNextImage() {
         if (isBusy || imageIndex >= imageFiles.lastIndex) return
+        // Nur dieser Pfad rückt in der Dateiliste vor. Eine neue Einstellung nutzt
+        // processCurrentImage() direkt und bleibt daher beim angezeigten Bild.
         imageIndex++
+        processCurrentImage()
+    }
+
+    private fun openSettings() {
+        if (isBusy) return
+        try {
+            // Der Dialog ist modal: Während der Eingabe läuft kein zweiter Bildwechsel.
+            SettingsDialog(this) {
+                if (imageIndex >= 0) processCurrentImage()
+            }.isVisible = true
+        } catch (problem: Throwable) {
+            val cause = problem.cause ?: problem
+            statusText.text = "Einstellungen konnten nicht geöffnet werden: ${cause.message}."
+        }
+    }
+
+    /** Nutzt denselben Dateieintrag erneut, damit Einstellungsänderungen sofort sichtbar werden. */
+    private fun processCurrentImage() {
+        // Der Knopf bleibt während des Hintergrundlaufs gesperrt: Ein Durchlauf soll
+        // bis zum Ergebnis mit einem unveränderten Satz an Einstellungen rechnen.
         isBusy = true
+        settingsButton.isEnabled = false
         processingComplete = false
         timeline.clear()
         nextImageButton.isVisible = false
@@ -93,6 +123,9 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
         titleLabel.text = "Bild ${imageIndex + 1}/${imageFiles.size}: $imageName"
         statusText.text = "Bild wird geladen …"
 
+        // doInBackground liest und berechnet außerhalb des Swing-Threads, damit die
+        // Oberfläche bedienbar bleibt. publish/process übergeben fertige Schritte
+        // zurück an den Swing-Thread, der die Zeitleiste aktualisieren darf.
         object : SwingWorker<Unit, ProcessingStage>() {
             override fun doInBackground() {
                 val original = loadImage(file)
@@ -104,7 +137,10 @@ class ProcessingWindow(private val inputDirectory: File, private val imageFiles:
             }
 
             override fun done() {
+                // done läuft wieder auf dem Swing-Thread. Auch nach einem Fehler kann
+                // der Nutzer die Einstellungen öffnen und den Durchlauf wiederholen.
                 isBusy = false
+                settingsButton.isEnabled = true
                 try {
                     get()
                     processingComplete = true

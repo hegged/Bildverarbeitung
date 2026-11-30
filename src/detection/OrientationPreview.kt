@@ -14,11 +14,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Schritt 7: Grundseiten und mögliche Winkel über dem unveränderten Original anzeigen. */
 fun orientCandidates(original: BufferedImage, analyses: List<ShapeAnalysis>): ProcessingStage {
     val orientations = analyses.map(::analyzeOrientation)
     val overview = drawCandidateBoxes(original, analyses.map { it.candidate })
     val graphics = overview.createGraphics()
     try {
+        // Cyan bedeutet eine eindeutige Grundseite, Orange mehrere mögliche Grundseiten.
         val fontSize = maxOf(14, minOf(overview.width, overview.height) / 35)
         graphics.font = Font(Font.SANS_SERIF, Font.BOLD, fontSize)
         graphics.stroke = BasicStroke(maxOf(2f, fontSize / 8f))
@@ -63,6 +65,7 @@ fun orientCandidates(original: BufferedImage, analyses: List<ShapeAnalysis>): Pr
     )
 }
 
+/** Baut eine Kachelübersicht; nur eindeutig ausgerichtete Kandidaten werden gedreht. */
 private fun drawOrientationCrops(original: BufferedImage, orientations: List<CandidateOrientation>): BufferedImage {
     val columns = ceil(sqrt(orientations.size.toDouble())).toInt()
     val rows = (orientations.lastIndex / columns) + 1
@@ -71,6 +74,7 @@ private fun drawOrientationCrops(original: BufferedImage, orientations: List<Can
     val sheet = BufferedImage(columns * tileWidth, rows * tileHeight, BufferedImage.TYPE_INT_RGB)
     val graphics = sheet.createGraphics()
     try {
+        // Jeder Ausschnitt kommt aus dem Original und wird nur für die Vorschau gedreht.
         graphics.color = Color(30, 30, 30)
         graphics.fillRect(0, 0, sheet.width, sheet.height)
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)

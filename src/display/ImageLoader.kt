@@ -6,7 +6,7 @@ import java.io.DataInputStream
 import java.io.File
 import javax.imageio.ImageIO
 
-/** Reads the stored pixels and applies the JPEG EXIF orientation exactly once. */
+/** Lädt die gespeicherten Pixel und wendet die JPEG-EXIF-Ausrichtung genau einmal an. */
 fun loadImage(file: File): BufferedImage {
     val orientation = if (file.extension.equals("jpg", true) || file.extension.equals("jpeg", true)) {
         jpegOrientation(file)
@@ -16,6 +16,7 @@ fun loadImage(file: File): BufferedImage {
 
     val width = image.width
     val height = image.height
+    // EXIF 5 bis 8 vertauschen Bildbreite und -höhe, weil sie um 90° drehen oder spiegeln.
     val swapped = orientation in 5..8
     val result = BufferedImage(
         if (swapped) height else width,
@@ -26,6 +27,7 @@ fun loadImage(file: File): BufferedImage {
     for (y in 0 until height) {
         image.getRGB(0, y, width, 1, row, 0, width)
         for (x in 0 until width) {
+            // Jede der acht EXIF-Varianten ordnet den Quellpixel einem Zielpixel zu.
             val target = when (orientation) {
                 2 -> width - 1 - x to y
                 3 -> width - 1 - x to height - 1 - y
@@ -42,7 +44,7 @@ fun loadImage(file: File): BufferedImage {
     return result
 }
 
-/** Returns 1 when no valid EXIF orientation is present. JPEG segments end at SOS. */
+/** Sucht im JPEG-APP1-Segment nach EXIF; ohne gültigen Wert gilt Ausrichtung 1. */
 private fun jpegOrientation(file: File): Int {
     return try {
     DataInputStream(BufferedInputStream(file.inputStream())).use { input ->
@@ -51,6 +53,7 @@ private fun jpegOrientation(file: File): Int {
             if (input.readUnsignedByte() != 0xff) return 1
             var marker = input.readUnsignedByte()
             while (marker == 0xff) marker = input.readUnsignedByte()
+            // Nach Start of Scan folgen komprimierte Bilddaten, keine Metadaten-Segmente mehr.
             if (marker == 0xda || marker == 0xd9) return 1
             if (marker == 0x00 || marker in 0xd0..0xd7 || marker == 0x01) continue
             val length = input.readUnsignedShort() - 2
@@ -76,6 +79,7 @@ private fun jpegOrientation(file: File): Int {
     }
 }
 
+/** Liest den TIFF-Orientation-Eintrag aus APP1 in Little- oder Big-Endian-Reihenfolge. */
 private fun parseExifOrientation(bytes: ByteArray): Int? {
     if (bytes.size < 14 || !bytes.copyOfRange(0, 6).contentEquals(byteArrayOf(69, 120, 105, 102, 0, 0))) return null
     val littleEndian = when {

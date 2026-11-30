@@ -5,29 +5,33 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import kotlin.math.hypot
 
+/** Grobe Polygonform; „unbestimmt“ ist ein reguläres Ergebnis der Formprüfung. */
 enum class ShapeType(val label: String) {
     TRIANGLE("Dreieck"), QUADRILATERAL("Viereck"), OCTAGON("Achteck"), UNKNOWN("unbestimmt")
 }
 
+/** Ein Bereich mit Formhinweis und den vereinfachten Ecken seiner konvexen Hülle. */
 data class ShapeAnalysis(val candidate: ConnectedComponent, val shape: ShapeType, val corners: List<PixelPoint>)
 
-/** Uses the outer convex hull of the connected colour region as a first shape hint. */
+/** Die konvexe Hülle der Randpixel liefert einen ersten Formhinweis. */
 fun analyzeShape(candidate: ConnectedComponent): ShapeAnalysis {
     val hull = convexHull(candidate.contour)
-    if (hull.size < 3 || candidate.width < 8 || candidate.height < 8) {
+    if (hull.size < 3 || candidate.width < RecognitionSettings.minShapeSide ||
+        candidate.height < RecognitionSettings.minShapeSide) {
         return ShapeAnalysis(candidate, ShapeType.UNKNOWN, hull)
     }
-    val tolerance = maxOf(candidate.width, candidate.height) * 0.07
+    val tolerance = maxOf(candidate.width, candidate.height) * RecognitionSettings.shapeCornerTolerance
     val corners = simplifyConvexPolygon(hull, tolerance)
     val shape = when (corners.size) {
         3 -> ShapeType.TRIANGLE
         4 -> ShapeType.QUADRILATERAL
-        in 7..9 -> ShapeType.OCTAGON
+        in RecognitionSettings.octagonMinCorners..RecognitionSettings.octagonMaxCorners -> ShapeType.OCTAGON
         else -> ShapeType.UNKNOWN
     }
     return ShapeAnalysis(candidate, shape, corners)
 }
 
+/** Zeichnet die vereinfachten Polygone für Schritt 6, ohne die Eingabe zu überschreiben. */
 fun checkContourAndShape(candidatePreview: BufferedImage, analyses: List<ShapeAnalysis>): ProcessingStage {
     val result = BufferedImage(candidatePreview.width, candidatePreview.height, BufferedImage.TYPE_INT_ARGB)
     val graphics = result.createGraphics()
@@ -54,6 +58,7 @@ fun checkContourAndShape(candidatePreview: BufferedImage, analyses: List<ShapeAn
     )
 }
 
+/** Monotone-Kette-Verfahren: entfernt Einbuchtungen, behält die äußeren Extrempunkte. */
 private fun convexHull(points: List<PixelPoint>): List<PixelPoint> {
     val sorted = points.distinct().sortedWith(compareBy<PixelPoint> { it.x }.thenBy { it.y })
     if (sorted.size <= 2) return sorted
@@ -72,6 +77,7 @@ private fun convexHull(points: List<PixelPoint>): List<PixelPoint> {
     return lower.dropLast(1) + upper.dropLast(1)
 }
 
+/** Entfernt Ecken, die fast auf der Verbindung ihrer beiden Nachbarn liegen. */
 private fun simplifyConvexPolygon(hull: List<PixelPoint>, tolerance: Double): List<PixelPoint> {
     val corners = hull.toMutableList()
     while (corners.size > 3) {

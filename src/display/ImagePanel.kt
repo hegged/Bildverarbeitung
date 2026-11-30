@@ -10,6 +10,7 @@ import javax.swing.JPanel
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Zeigt eine Vorschau proportional und zentriert; hier findet keine Bilddrehung statt. */
 class ImagePanel(private var image: BufferedImage? = null) : JPanel() {
     init {
         preferredSize = Dimension(650, 700)
@@ -25,6 +26,7 @@ class ImagePanel(private var image: BufferedImage? = null) : JPanel() {
         super.paintComponent(g)
         val currentImage = image ?: return
         if (width <= 0 || height <= 0) return
+        // Der kleinere Faktor lässt das gesamte Bild sichtbar und erhält sein Seitenverhältnis.
         val scale = min(width.toDouble() / currentImage.width, height.toDouble() / currentImage.height)
         val scaledWidth = (currentImage.width * scale).roundToInt().coerceAtLeast(1)
         val scaledHeight = (currentImage.height * scale).roundToInt().coerceAtLeast(1)

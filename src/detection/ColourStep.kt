@@ -3,6 +3,7 @@ package detection
 import java.awt.Color
 import java.awt.image.BufferedImage
 
+/** Die HSV-Grenzen einer Farbe. Rot nutzt den Übergang von 360° zu 0°. */
 private data class MaskCriteria(
     val minimumHue: Double,
     val maximumHue: Double,
@@ -20,39 +21,45 @@ private data class MaskCriteria(
     }
 }
 
+/** Einzelne Rotmaske; Parameter erlauben weiterhin gezielte Experimente im Code. */
 fun createRedMask(
     originalImage: BufferedImage,
-    minimumHue: Double = 20.0,
-    maximumHue: Double = 330.0,
-    minimumSaturation: Double = 0.15,
-    minimumValue: Double = 0.12
+    minimumHue: Double = RecognitionSettings.redHueLow,
+    maximumHue: Double = RecognitionSettings.redHueHigh,
+    minimumSaturation: Double = RecognitionSettings.redMinSaturation,
+    minimumValue: Double = RecognitionSettings.redMinBrightness
 ): BufferedImage = createMasks(
     originalImage,
     listOf(MaskCriteria(minimumHue, maximumHue, minimumSaturation, minimumValue, wrapsHue = true))
 ).single()
 
+/** Einzelne Gelbmaske mit denselben Standardwerten wie die Hauptpipeline. */
 fun createYellowMask(
     originalImage: BufferedImage,
-    minimumHue: Double = 30.0,
-    maximumHue: Double = 60.0,
-    minimumSaturation: Double = 0.10,
-    minimumValue: Double = 0.15
+    minimumHue: Double = RecognitionSettings.yellowHueMin,
+    maximumHue: Double = RecognitionSettings.yellowHueMax,
+    minimumSaturation: Double = RecognitionSettings.yellowMinSaturation,
+    minimumValue: Double = RecognitionSettings.yellowMinBrightness
 ): BufferedImage = createMasks(
     originalImage,
     listOf(MaskCriteria(minimumHue, maximumHue, minimumSaturation, minimumValue, wrapsHue = false))
 ).single()
 
+/** Erzeugt beide Masken in einem Bilddurchlauf; Weiß bedeutet möglicher Farbtreffer. */
 fun createColorMasks(originalImage: BufferedImage): Pair<BufferedImage, BufferedImage> {
     val masks = createMasks(
         originalImage,
         listOf(
-            MaskCriteria(20.0, 330.0, 0.15, 0.12, wrapsHue = true),
-            MaskCriteria(30.0, 60.0, 0.10, 0.15, wrapsHue = false)
+            MaskCriteria(RecognitionSettings.redHueLow, RecognitionSettings.redHueHigh,
+                RecognitionSettings.redMinSaturation, RecognitionSettings.redMinBrightness, wrapsHue = true),
+            MaskCriteria(RecognitionSettings.yellowHueMin, RecognitionSettings.yellowHueMax,
+                RecognitionSettings.yellowMinSaturation, RecognitionSettings.yellowMinBrightness, wrapsHue = false)
         )
     )
     return masks[0] to masks[1]
 }
 
+/** Transparente Pixel bleiben schwarz; RGB wird nur einmal nach HSV umgerechnet. */
 private fun createMasks(originalImage: BufferedImage, criteria: List<MaskCriteria>): List<BufferedImage> {
     val masks = criteria.map {
         BufferedImage(originalImage.width, originalImage.height, BufferedImage.TYPE_BYTE_BINARY)

@@ -21,7 +21,7 @@ import javax.swing.SwingConstants
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Shows one large phase and keeps every precomputed phase reachable on the timeline. */
+/** Zeigt einen großen Schritt und hält alle fertigen Schritte in der Zeitleiste erreichbar. */
 class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Unit) : JPanel(BorderLayout(8, 12)) {
     private var stages: List<ProcessingStage> = emptyList()
     private var activeIndex = -1
@@ -62,6 +62,7 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
     }
 
     fun clear() {
+        // Beim Bildwechsel alte Vorschaubilder und Auswahl vollständig entfernen.
         stages = emptyList()
         activeIndex = -1
         thumbnails.clear()
@@ -82,7 +83,7 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
         showStage(0)
     }
 
-    /** Adds a completed stage on the Swing thread while processing continues. */
+    /** Ergänzt auf dem Swing-Thread einen fertigen Schritt, während weitere berechnet werden. */
     fun appendStage(stage: ProcessingStage) {
         val followLatest = activeIndex == stages.lastIndex
         val index = stages.size
@@ -111,6 +112,7 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
 
     fun showStage(index: Int) {
         if (index !in stages.indices) return
+        // Ein Schritt kann ein Bild oder zwei Vergleichsbilder enthalten.
         activeIndex = index
         val stage = stages[index]
         stageTitle.text = stage.images.first().title.substringBefore(" ·")
@@ -148,6 +150,7 @@ private class TimelineTrack : JPanel(FlowLayout(FlowLayout.LEFT, 10, 26)) {
 
     override fun paintComponent(graphics: Graphics) {
         super.paintComponent(graphics)
+        // Linie und Punkte verbinden die Schrittknöpfe visuell zur Zeitleiste.
         val g = graphics.create() as Graphics2D
         try {
             g.color = Color.GRAY
@@ -164,6 +167,7 @@ private class TimelineTrack : JPanel(FlowLayout(FlowLayout.LEFT, 10, 26)) {
     }
 }
 
+/** Erstellt die kleinen Zeitleistenbilder ohne die Bilddaten selbst zu ändern. */
 private fun thumbnailIcon(stage: ProcessingStage): BufferedImage {
     val width = 136
     val height = 72

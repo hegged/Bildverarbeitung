@@ -4,28 +4,28 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-private const val MAX_LEG_DIFFERENCE = 0.08
-private const val MIN_RELATIVE_AREA = 0.02
 
+/** Eine mögliche Grundseite mit nach innen zeigender Richtung und optionaler Dreiecksspitze. */
 data class OrientationHypothesis(
     val baseStart: PixelPoint,
     val baseEnd: PixelPoint,
     val tip: PixelPoint?,
-    /** Clockwise angle of the inward base normal from image up, in [-180, 180). */
+    /** Winkel ab Bild-Oben im Uhrzeigersinn, im Bereich [-180, 180). */
     val angleDegrees: Double
 )
 
+/** Mehrere Hypothesen bleiben erhalten, bis ein späteres Merkmal sie unterscheiden kann. */
 data class CandidateOrientation(val analysis: ShapeAnalysis, val hypotheses: List<OrientationHypothesis>) {
     val uniqueHypothesis: OrientationHypothesis? get() = hypotheses.singleOrNull()
 }
 
-/** Finds possible bases of the simplified convex polygon in EXIF-corrected image coordinates. */
+/** Sucht plausible Grundseiten im bereits EXIF-korrigierten Bildkoordinatensystem. */
 fun analyzeOrientation(analysis: ShapeAnalysis): CandidateOrientation {
     val corners = analysis.corners
     val validCount = when (analysis.shape) {
         ShapeType.TRIANGLE -> corners.size == 3
         ShapeType.QUADRILATERAL -> corners.size == 4
-        ShapeType.OCTAGON -> corners.size in 7..9
+        ShapeType.OCTAGON -> corners.size in RecognitionSettings.octagonMinCorners..RecognitionSettings.octagonMaxCorners
         ShapeType.UNKNOWN -> false
     }
     if (!validCount || corners.distinct().size != corners.size) {
@@ -39,10 +39,10 @@ fun analyzeOrientation(analysis: ShapeAnalysis): CandidateOrientation {
         corners.maxOf { it.y }.toDouble() - corners.minOf { it.y }
     )
     val winding = if (signedAreaTwice > 0) 1 else -1
-    if (abs(signedAreaTwice) <= MIN_RELATIVE_AREA * span * span) {
+    if (abs(signedAreaTwice) <= RecognitionSettings.minRelativeArea * span * span) {
         return CandidateOrientation(analysis, emptyList())
     }
-    // Every other corner must be on the inside of each directed edge.
+    // Bei einem konvexen Polygon liegen alle übrigen Ecken auf derselben Innenseite jeder Kante.
     val convex = corners.indices.all { index ->
         val next = (index + 1) % corners.size
         corners.indices.all { other ->
@@ -58,11 +58,12 @@ fun analyzeOrientation(analysis: ShapeAnalysis): CandidateOrientation {
         if (tip != null) {
             val firstLeg = distance(tip, start)
             val secondLeg = distance(tip, end)
-            if (abs(firstLeg - secondLeg) / maxOf(firstLeg, secondLeg) > MAX_LEG_DIFFERENCE) {
+            if (abs(firstLeg - secondLeg) / maxOf(firstLeg, secondLeg) > RecognitionSettings.maxLegDifference) {
                 return@mapNotNull null
             }
         }
 
+        // Die Normale von der Grundseite ins Polygon liefert den im Bild beobachteten Winkel.
         val inwardX = (start.y.toDouble() - end.y) * winding
         val inwardY = (end.x.toDouble() - start.x) * winding
         val degrees = Math.toDegrees(atan2(inwardX, -inwardY))
