@@ -70,6 +70,7 @@ object RecognitionSettings {
     val octagonMinCorners get() = active.octagonMinCorners
     val octagonMaxCorners get() = active.octagonMaxCorners
     val maxLegDifference get() = active.maxLegDifference
+    val giveWayMaxLegDifference get() = active.giveWayMaxLegDifference
     val minRelativeArea get() = active.minRelativeArea
     val minDetailSide get() = active.minDetailSide
     val minInteriorPixels get() = active.minInteriorPixels
@@ -77,6 +78,14 @@ object RecognitionSettings {
     val interiorScale get() = active.interiorScale
     val octagonInteriorScale get() = active.octagonInteriorScale
     val stopSimilarityMin get() = active.stopSimilarityMin
+    val stopFallbackMinFill get() = active.stopFallbackMinFill
+    val stopFallbackMinLight get() = active.stopFallbackMinLight
+    val stopFallbackSmallMinLight get() = active.stopFallbackSmallMinLight
+    val stopFallbackSmallSide get() = active.stopFallbackSmallSide
+    val stopFallbackMinSide get() = active.stopFallbackMinSide
+    val stopFallbackMaxDark get() = active.stopFallbackMaxDark
+    val stopFallbackMinAspect get() = active.stopFallbackMinAspect
+    val stopFallbackMaxAspect get() = active.stopFallbackMaxAspect
     val detailYellowHueMin get() = active.detailYellowHueMin
     val detailYellowHueMax get() = active.detailYellowHueMax
     val detailYellowMinSaturation get() = active.detailYellowMinSaturation
@@ -92,6 +101,17 @@ object RecognitionSettings {
     val darkSymbolMinLight get() = active.darkSymbolMinLight
     val darkSymbolMinDark get() = active.darkSymbolMinDark
     val darkSymbolMaxDark get() = active.darkSymbolMaxDark
+    val priorityCrossUpperMin get() = active.priorityCrossUpperMin
+    val priorityCrossLowerMin get() = active.priorityCrossLowerMin
+    val priorityCrossSideMin get() = active.priorityCrossSideMin
+    val priorityCrossNarrowAspectMax get() = active.priorityCrossNarrowAspectMax
+    val priorityCrossNarrowLowerMin get() = active.priorityCrossNarrowLowerMin
+    val priorityCrossNarrowSideMin get() = active.priorityCrossNarrowSideMin
+    val priorityMinSide get() = active.priorityMinSide
+    val priorityCrossSmallSide get() = active.priorityCrossSmallSide
+    val priorityCrossSmallUpperMin get() = active.priorityCrossSmallUpperMin
+    val priorityCrossSmallLowerMin get() = active.priorityCrossSmallLowerMin
+    val priorityCrossSmallSideMin get() = active.priorityCrossSmallSideMin
     val lightInteriorMin get() = active.lightInteriorMin
     val lightInteriorMaxDark get() = active.lightInteriorMaxDark
     val stopMinWhitePixels get() = active.stopMinWhitePixels
@@ -106,6 +126,7 @@ object RecognitionSettings {
     val diamondMinAspect get() = active.diamondMinAspect
     val diamondMaxAspect get() = active.diamondMaxAspect
     val diamondDiagonalTolerance get() = active.diamondDiagonalTolerance
+    val diamondMinDiagonalEdges get() = active.diamondMinDiagonalEdges
     val diamondMinRelativeSide get() = active.diamondMinRelativeSide
 
     /** Ein unveränderlicher Wertesatz: Alle Felder werden beim Erzeugen gelesen und geprüft. */
@@ -150,6 +171,7 @@ object RecognitionSettings {
         val octagonMinCorners = integer("shape.octagon.corners.min", 5, 12)
         val octagonMaxCorners = integer("shape.octagon.corners.max", 5, 12)
         val maxLegDifference = decimal("orientation.leg.difference.max", 0.0, 1.0)
+        val giveWayMaxLegDifference = decimal("orientation.give_way.leg.difference.max", 0.0, 1.0)
         val minRelativeArea = decimal("orientation.relative.area.min", 0.0, 1.0)
         val minDetailSide = integer("detail.min.side", 1, 1000)
         val minInteriorPixels = integer("detail.min.interior.pixels", 1, Int.MAX_VALUE)
@@ -157,6 +179,14 @@ object RecognitionSettings {
         val interiorScale = decimal("detail.interior.scale", 0.01, 1.0)
         val octagonInteriorScale = decimal("detail.octagon.interior.scale", 0.01, 1.0)
         val stopSimilarityMin = decimal("detail.stop.similarity.min", 0.0, 1.0)
+        val stopFallbackMinFill = decimal("detail.stop.fallback.fill.min", 0.0, 1.0)
+        val stopFallbackMinLight = decimal("detail.stop.fallback.light.min", 0.0, 1.0)
+        val stopFallbackSmallMinLight = decimal("detail.stop.fallback.small.light.min", 0.0, 1.0)
+        val stopFallbackSmallSide = integer("detail.stop.fallback.small.side", 1, 1000)
+        val stopFallbackMinSide = integer("detail.stop.fallback.side.min", 1, 1000)
+        val stopFallbackMaxDark = decimal("detail.stop.fallback.dark.max", 0.0, 1.0)
+        val stopFallbackMinAspect = decimal("detail.stop.fallback.aspect.min", 0.1, 10.0)
+        val stopFallbackMaxAspect = decimal("detail.stop.fallback.aspect.max", 0.1, 10.0)
         val detailYellowHueMin = decimal("detail.yellow.hue.min", 0.0, 360.0)
         val detailYellowHueMax = decimal("detail.yellow.hue.max", 0.0, 360.0)
         val detailYellowMinSaturation = decimal("detail.yellow.saturation.min", 0.0, 1.0)
@@ -172,6 +202,17 @@ object RecognitionSettings {
         val darkSymbolMinLight = decimal("detail.dark.symbol.light.min", 0.0, 1.0)
         val darkSymbolMinDark = decimal("detail.dark.symbol.dark.min", 0.0, 1.0)
         val darkSymbolMaxDark = decimal("detail.dark.symbol.dark.max", 0.0, 1.0)
+        val priorityCrossUpperMin = decimal("detail.priority.cross.upper.min", 0.0, 1.0)
+        val priorityCrossLowerMin = decimal("detail.priority.cross.lower.min", 0.0, 1.0)
+        val priorityCrossSideMin = decimal("detail.priority.cross.side.min", 0.0, 1.0)
+        val priorityCrossNarrowAspectMax = decimal("detail.priority.cross.narrow.aspect.max", 0.1, 10.0)
+        val priorityCrossNarrowLowerMin = decimal("detail.priority.cross.narrow.lower.min", 0.0, 1.0)
+        val priorityCrossNarrowSideMin = decimal("detail.priority.cross.narrow.side.min", 0.0, 1.0)
+        val priorityMinSide = integer("detail.priority.cross.side.pixels.min", 1, 1000)
+        val priorityCrossSmallSide = integer("detail.priority.cross.small.side.pixels", 1, 1000)
+        val priorityCrossSmallUpperMin = decimal("detail.priority.cross.small.upper.min", 0.0, 1.0)
+        val priorityCrossSmallLowerMin = decimal("detail.priority.cross.small.lower.min", 0.0, 1.0)
+        val priorityCrossSmallSideMin = decimal("detail.priority.cross.small.arm.min", 0.0, 1.0)
         val lightInteriorMin = decimal("detail.light.interior.min", 0.0, 1.0)
         val lightInteriorMaxDark = decimal("detail.light.interior.dark.max", 0.0, 1.0)
         val stopMinWhitePixels = integer("detail.stop.white.pixels.min", 1, Int.MAX_VALUE)
@@ -186,6 +227,7 @@ object RecognitionSettings {
         val diamondMinAspect = decimal("classification.diamond.aspect.min", 0.1, 10.0)
         val diamondMaxAspect = decimal("classification.diamond.aspect.max", 0.1, 10.0)
         val diamondDiagonalTolerance = decimal("classification.diamond.diagonal.degrees", 0.0, 45.0)
+        val diamondMinDiagonalEdges = integer("classification.diamond.diagonal.edges.min", 1, 4)
         val diamondMinRelativeSide = decimal("classification.diamond.min.relative.side", 0.0, 1.0)
 
         init {
@@ -196,7 +238,9 @@ object RecognitionSettings {
             }
             require(octagonMinCorners <= octagonMaxCorners && darkSymbolMinDark <= darkSymbolMaxDark &&
                 stopMinWhiteFraction <= stopMaxWhiteFraction && stopMinTextAspect <= stopMaxTextAspect &&
-                diamondMinAspect <= diamondMaxAspect) { "Min-/Max-Grenzen in erkennung.properties sind vertauscht" }
+                diamondMinAspect <= diamondMaxAspect && stopFallbackMinAspect <= stopFallbackMaxAspect &&
+                stopFallbackMinSide < stopFallbackSmallSide && priorityMinSide < priorityCrossSmallSide) {
+                "Min-/Max-Grenzen in erkennung.properties sind vertauscht" }
             val unknown = properties.stringPropertyNames() - usedKeys
             require(unknown.isEmpty()) { "Unbekannte Einstellungen in erkennung.properties: ${unknown.joinToString()}" }
         }

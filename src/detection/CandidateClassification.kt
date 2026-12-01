@@ -5,6 +5,7 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Vier gesuchte Schildtypen und der sichere Rückfall auf „unbestimmt“. */
 enum class SignType(val label: String, val marker: Color) {
@@ -26,24 +27,48 @@ fun classifyCandidate(detail: DetailAnalysis): ClassifiedCandidate {
     if (shape == ShapeType.UNKNOWN || hypotheses.isEmpty()) {
         return ClassifiedCandidate(detail, SignType.UNKNOWN, "Form oder Ausrichtung unbestimmt")
     }
-    if (detail.hint == DetailHint.UNKNOWN) {
-        return ClassifiedCandidate(detail, SignType.UNKNOWN, "Innenmerkmale unbestimmt: ${detail.message}")
-    }
-    // STOP braucht zusätzlich einen Schrift-Treffer; ein rotes Achteck allein genügt nicht.
+    // Bei gut sichtbarer Schrift ist der Vorlagenvergleich die stärkere STOP-Regel.
     if (candidate.color == CandidateColor.RED && shape == ShapeType.OCTAGON &&
         detail.hint == DetailHint.STOP_LIKE && detail.textAngleDegrees != null
     ) return ClassifiedCandidate(detail, SignType.STOP, "rotes Achteck mit STOP-ähnlicher Schrift")
 
+    // Kleine oder verwitterte Schrift kann den Vorlagenvergleich verhindern. Eine zweite,
+    // streng begrenzte Regel verlangt daher ein dicht gefülltes rotes Achteck mit heller
+    // Innenzeichnung. Bei kleinen Schildern muss diese Zeichnung deutlicher sein.
+    if (candidate.color == CandidateColor.RED && shape == ShapeType.OCTAGON &&
+        candidate.width >= RecognitionSettings.stopFallbackMinSide &&
+        candidate.height >= RecognitionSettings.stopFallbackMinSide &&
+        candidate.area.toDouble() / (candidate.width.toLong() * candidate.height) >= RecognitionSettings.stopFallbackMinFill &&
+        candidate.width.toDouble() / candidate.height in RecognitionSettings.stopFallbackMinAspect..RecognitionSettings.stopFallbackMaxAspect &&
+        detail.lightFraction >= (if (minOf(candidate.width, candidate.height) < RecognitionSettings.stopFallbackSmallSide)
+            RecognitionSettings.stopFallbackSmallMinLight else RecognitionSettings.stopFallbackMinLight) &&
+        detail.darkFraction <= RecognitionSettings.stopFallbackMaxDark
+    ) return ClassifiedCandidate(detail, SignType.STOP, "rotes Achteck mit heller Innenzeichnung; Schrift nicht sicher lesbar")
+
+    if (detail.hint == DetailHint.UNKNOWN) {
+        return ClassifiedCandidate(detail, SignType.UNKNOWN, "Innenmerkmale unbestimmt: ${detail.message}")
+    }
+
     if (candidate.color == CandidateColor.RED && shape == ShapeType.TRIANGLE) {
-        // Eine annähernd waagerechte Grundseite trennt hier Spitze oben/unten.
-        // Die übrigen Hypothesen aus Schritt 7 werden dadurch nicht gelöscht.
-        val up = hypotheses.count { abs(it.angleDegrees) <= RecognitionSettings.horizontalTolerance } == 1
-        val down = hypotheses.count { abs(abs(it.angleDegrees) - 180.0) <= RecognitionSettings.horizontalTolerance } == 1
-        if (down && !up && detail.hint == DetailHint.LIGHT_INTERIOR) {
-            return ClassifiedCandidate(detail, SignType.GIVE_WAY, "rotes Dreieck mit Spitze nach unten und heller Innenfläche")
+        // Ein Vorfahrt-achten-Schild bleibt auch bei gedrehtem Foto ein leeres
+        // rotes Dreieck. Die helle, fast symbolfreie Innenfläche ist hier stärker
+        // als die Ausrichtung zur Bildkante.
+        if (detail.hint == DetailHint.LIGHT_INTERIOR) {
+            return ClassifiedCandidate(detail, SignType.GIVE_WAY, "rotes Dreieck mit heller, nahezu symbolfreier Innenfläche")
         }
-        if (up && !down && detail.hint == DetailHint.DARK_SYMBOL) {
-            return ClassifiedCandidate(detail, SignType.PRIORITY, "rotes Dreieck mit Spitze nach oben und dunklem Symbol")
+        // Das Kreuzungsdreieck braucht dagegen die Spitze oben und eine
+        // ausreichend symmetrische Grundseite, damit Warnschilder nicht allein
+        // wegen eines dunklen Symbols dazugehören.
+        fun legDifference(h: OrientationHypothesis): Double {
+            val tip = h.tip ?: return 1.0
+            val a = hypot((tip.x - h.baseStart.x).toDouble(), (tip.y - h.baseStart.y).toDouble())
+            val b = hypot((tip.x - h.baseEnd.x).toDouble(), (tip.y - h.baseEnd.y).toDouble())
+            return abs(a - b) / maxOf(a, b)
+        }
+        val up = hypotheses.count { abs(it.angleDegrees) <= RecognitionSettings.horizontalTolerance &&
+            legDifference(it) <= RecognitionSettings.maxLegDifference } == 1
+        if (up && detail.hint == DetailHint.DARK_SYMBOL && hasPriorityCross(detail)) {
+            return ClassifiedCandidate(detail, SignType.PRIORITY, "rotes Dreieck mit Spitze nach oben und dunklem Kreuzmuster")
         }
     }
 
@@ -60,14 +85,47 @@ fun classifyCandidate(detail: DetailAnalysis): ClassifiedCandidate {
         imageSide > 0 && candidateSide.toDouble() / imageSide >= RecognitionSettings.diamondMinRelativeSide &&
         completeDiamond &&
         candidate.width.toDouble() / candidate.height in RecognitionSettings.diamondMinAspect..RecognitionSettings.diamondMaxAspect &&
-        hypotheses.any { angle ->
+        hypotheses.count { angle ->
             val diagonal = abs(angle.angleDegrees)
             abs(diagonal - 45.0) <= RecognitionSettings.diamondDiagonalTolerance ||
                 abs(diagonal - 135.0) <= RecognitionSettings.diamondDiagonalTolerance
-        }
+        } >= RecognitionSettings.diamondMinDiagonalEdges
     ) return ClassifiedCandidate(detail, SignType.PRIORITY_ROAD, "gelbes, annähernd quadratisches Rautenschild")
 
     return ClassifiedCandidate(detail, SignType.UNKNOWN, "Farbe, Form, Ausrichtung und Innenmerkmal passen nicht eindeutig zusammen")
+}
+
+/** Prüft am Detailraster, ob das dunkle Symbol einen Mittelsteg und Seitenarm hat. */
+private fun hasPriorityCross(detail: DetailAnalysis): Boolean {
+    val mask = detail.featureMask
+    fun darkFraction(x0: Int, x1: Int, y0: Int, y1: Int): Double {
+        val left = (x0 * mask.width / 96).coerceIn(0, mask.width - 1)
+        val right = (x1 * mask.width / 96).coerceIn(left, mask.width - 1)
+        val top = (y0 * mask.height / 96).coerceIn(0, mask.height - 1)
+        val bottom = (y1 * mask.height / 96).coerceIn(top, mask.height - 1)
+        var dark = 0
+        for (y in top..bottom) for (x in left..right)
+            if ((mask.getRGB(x, y) and 0xffffff) == (Color.CYAN.rgb and 0xffffff)) dark++
+        return dark.toDouble() / ((right - left + 1) * (bottom - top + 1))
+    }
+    val upper = darkFraction(44, 52, 28, 42)
+    val lower = darkFraction(44, 52, 56, 70)
+    val side = maxOf(darkFraction(29, 42, 44, 54), darkFraction(54, 67, 44, 54))
+    val candidate = detail.orientation.analysis.candidate
+    val candidateSide = minOf(candidate.width, candidate.height)
+    if (candidateSide < RecognitionSettings.priorityMinSide) return false
+    if (candidateSide < RecognitionSettings.priorityCrossSmallSide) {
+        return upper >= RecognitionSettings.priorityCrossSmallUpperMin &&
+            lower >= RecognitionSettings.priorityCrossSmallLowerMin &&
+            side >= RecognitionSettings.priorityCrossSmallSideMin
+    }
+    if (upper < RecognitionSettings.priorityCrossUpperMin) return false
+    val narrow = candidate.width.toDouble() / candidate.height < RecognitionSettings.priorityCrossNarrowAspectMax
+    return if (narrow) {
+        lower >= RecognitionSettings.priorityCrossNarrowLowerMin && side >= RecognitionSettings.priorityCrossNarrowSideMin
+    } else {
+        lower >= RecognitionSettings.priorityCrossLowerMin && side >= RecognitionSettings.priorityCrossSideMin
+    }
 }
 
 /** Ergebnisvorschau: Nur zugeordnete Kandidaten werden beschriftet. */

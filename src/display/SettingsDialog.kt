@@ -33,6 +33,7 @@ private val quickSettings = listOf(
     QuickSetting("area.image.divisor", "Bereiche: Bildgrößenfaktor", "Größer senkt die Mindestfläche bei großen Bildern."),
     QuickSetting("shape.corner.tolerance", "Form: Eckentoleranz", "Größer entfernt mehr Ecken."),
     QuickSetting("orientation.leg.difference.max", "Dreieck: Schenkeldifferenz", "Größer erlaubt perspektivisch verzerrte Dreiecke."),
+    QuickSetting("orientation.give_way.leg.difference.max", "Vorfahrt achten: Schenkel", "Erlaubt auch gedrehte und ungleichmäßige Dreiecke."),
     QuickSetting("detail.min.side", "Details: Mindestkante", "Kleiner prüft auch entfernte Schilder."),
     QuickSetting("detail.stop.similarity.min", "STOP: Schriftähnlichkeit", "Kleiner ist großzügiger, kann aber Fehlalarme erzeugen."),
     QuickSetting("detail.yellow.interior.min", "Raute: Gelbanteil innen", "Kleiner erkennt auch dunklere Rauten."),

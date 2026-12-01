@@ -58,7 +58,10 @@ fun analyzeOrientation(analysis: ShapeAnalysis): CandidateOrientation {
         if (tip != null) {
             val firstLeg = distance(tip, start)
             val secondLeg = distance(tip, end)
-            if (abs(firstLeg - secondLeg) / maxOf(firstLeg, secondLeg) > RecognitionSettings.maxLegDifference) {
+            // Für leere Vorfahrt-achten-Dreiecke erlauben wir mehr perspektivische
+            // Verzerrung. Das Kreuzungsdreieck wird später weiterhin enger geprüft.
+            if (abs(firstLeg - secondLeg) / maxOf(firstLeg, secondLeg) >
+                maxOf(RecognitionSettings.maxLegDifference, RecognitionSettings.giveWayMaxLegDifference)) {
                 return@mapNotNull null
             }
         }

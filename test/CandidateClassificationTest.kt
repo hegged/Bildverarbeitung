@@ -1,11 +1,13 @@
 package detection
 
+import java.awt.Color
 import java.awt.image.BufferedImage
 
 fun main() {
     val blank = BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB)
     fun detail(color: CandidateColor, shape: ShapeType, corners: List<PixelPoint>,
-               hint: DetailHint, textAngle: Double? = null): DetailAnalysis {
+               hint: DetailHint, textAngle: Double? = null,
+               mask: BufferedImage = blank): DetailAnalysis {
         val left = corners.minOf { it.x }
         val top = corners.minOf { it.y }
         val width = corners.maxOf { it.x } - left + 1
@@ -13,7 +15,7 @@ fun main() {
         val candidate = ConnectedComponent(color, left, top, width, height, 500, corners)
         val orientation = analyzeOrientation(ShapeAnalysis(candidate, shape, corners))
         return DetailAnalysis(orientation, hint, 0.8, 0.1, 0.7,
-            if (textAngle == null) 0.0 else 0.9, textAngle, blank, blank, "test", blank.width, blank.height)
+            if (textAngle == null) 0.0 else 0.9, textAngle, blank, mask, "test", blank.width, blank.height)
     }
 
     val octagon = listOf(PixelPoint(35, 15), PixelPoint(65, 15), PixelPoint(85, 35), PixelPoint(85, 65),
@@ -21,10 +23,18 @@ fun main() {
     val downward = listOf(PixelPoint(10, 10), PixelPoint(90, 10), PixelPoint(50, 90))
     val upward = listOf(PixelPoint(50, 10), PixelPoint(90, 90), PixelPoint(10, 90))
     val diamond = listOf(PixelPoint(50, 10), PixelPoint(90, 50), PixelPoint(50, 90), PixelPoint(10, 50))
+    val crossMask = BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB)
+    val crossGraphics = crossMask.createGraphics()
+    try {
+        crossGraphics.color = Color.CYAN
+        crossGraphics.fillRect(54, 31, 14, 65)
+        crossGraphics.fillRect(35, 54, 50, 14)
+    } finally { crossGraphics.dispose() }
 
     val stop = classifyCandidate(detail(CandidateColor.RED, ShapeType.OCTAGON, octagon, DetailHint.STOP_LIKE, 0.0))
     val giveWay = classifyCandidate(detail(CandidateColor.RED, ShapeType.TRIANGLE, downward, DetailHint.LIGHT_INTERIOR))
-    val priority = classifyCandidate(detail(CandidateColor.RED, ShapeType.TRIANGLE, upward, DetailHint.DARK_SYMBOL))
+    val priority = classifyCandidate(detail(CandidateColor.RED, ShapeType.TRIANGLE, upward, DetailHint.DARK_SYMBOL,
+        mask = crossMask))
     val priorityRoad = classifyCandidate(detail(CandidateColor.YELLOW, ShapeType.QUADRILATERAL, diamond, DetailHint.YELLOW_INTERIOR))
     check(stop.type == SignType.STOP)
     check(giveWay.type == SignType.GIVE_WAY)
