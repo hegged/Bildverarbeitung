@@ -4,7 +4,7 @@ Alle veränderbaren Grenzwerte stehen in der Datei [`erkennung.properties`](../e
 
 Die Datei ist in gemeinsame Schritte und Abschnitte für **rote Schilder**, **STOP**, **rote Dreiecke**, **Vorfahrt achten**, **Vorfahrt** und **Vorfahrtsstraße** gegliedert. Eine Einstellung im gemeinsamen Abschnitt wirkt auf mehrere Schilder; Werte im jeweiligen Schildabschnitt betreffen dessen Farbe, Innenmerkmale oder Klassifikation. Die Reihenfolge und Kommentare ändern die Berechnung nicht.
 
-## Beispiel: Raute in `20180423_153226.jpg`
+## Beispiel: Raute in `../src/data/Bilder Sakal & Rahmat/20180423_153226.jpg`
 
 Die gelbe Fläche wird in Schritt 5 gefunden. Mit der früheren Eckentoleranz `0.07` vereinfachte Schritt 6 sie zu **fünf statt vier Ecken**. Mit `shape.corner.tolerance=0.10` sind es vier. Danach wurden bei der früheren Grenze `detail.yellow.brightness.min=0.40` nur etwa **2 %** der Innenpixel als Gelb erkannt; mit `0.35` sind es **43 %**. Beide Werte sind nach dem Vergleich aller 120 Bilder nun gespeichert. Gelbe Warnschilder mit dunklem Symbol werden zusätzlich durch `detail.yellow.interior.dark.max=0.10` begrenzt. Die vollständige Bildauswertung steht in [schildauswertung.md](schildauswertung.md).
 
