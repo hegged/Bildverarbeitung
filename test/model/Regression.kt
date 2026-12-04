@@ -37,12 +37,18 @@ fun checkExif(){
 /** Führt die öffentliche Erkennung an einem realen Präsentationsbild und an einer Negativaufnahme aus. */
 fun checkPhotos(){
     val cfg=Settings()
-    for((file,expected) in listOf(File("src/data/Bild_A.png") to Sign.PRIORITY,File("src/data/bva_schilder/bilder/ohne1.png") to null)){
+    for((file,expected) in listOf(File("src/data/Bild_A.png") to Sign.PRIORITY,File("src/data/bilder/ohne1.png") to null)){
         val img=loadImage(file);val f=prepare(Raster(resized(img,cfg.maxSide),cfg))
         val hits=detect(img,f,Search.PYRAMID,Metric.HAUSDORFF)
         if(expected==null) check(hits.isEmpty()){file.name}
         else check(hits.any{it.pose.sign==expected && it.pose.width>img.width*.74}){file.name}
     }
+    // Beide Schilder müssen gleichzeitig an getrennten Stellen der Originalaufnahme gemeldet werden.
+    val street = loadImage(File("src/data/Bild_B.JPG"))
+    val features = prepare(Raster(resized(street, cfg.maxSide), cfg))
+    val hits = detect(street, features, Search.PYRAMID, Metric.HAUSDORFF)
+    check(hits.size == 2 && hits.any { it.pose.sign == Sign.PRIORITY && it.pose.x / street.width in .40.. .50 } &&
+        hits.any { it.pose.sign == Sign.GIVE_WAY && it.pose.x / street.width in .59.. .66 && it.pose.y/street.height in .58.. .68 }) { hits }
     val tmp=File.createTempFile("studio-prefs-",".properties")
     try{val p=Preferences(cfg=Settings(closing=false,stopDice=.59));p.save(tmp);check(Preferences.load(tmp)==p)}finally{tmp.delete()}
 }

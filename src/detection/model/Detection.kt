@@ -48,7 +48,7 @@ private fun isNearRegion(pose: Pose, box: Region): Boolean {
 }
 
 /** Prüft die Innenfläche jeder ausgewählten Form auf den EXIF-korrigierten Originalpixeln. */
-internal fun candidates(original: BufferedImage, features: Features, search: Search, metric: Metric): List<Hit> {
+internal fun candidates(original: BufferedImage, features: Features, search: Search, metric: Metric, onInspect: (Pose) -> Unit = {}): List<Hit> {
     val scale = original.width.toDouble() / features.raster.w
     val poses = proposals(features, search, metric)
     val accepted = mutableListOf<Hit>()
@@ -60,9 +60,11 @@ internal fun candidates(original: BufferedImage, features: Features, search: Sea
         // Zusätzlich bis zu 90 unabhängige Formvorschläge prüfen, auch wenn die HSV-Maske leer ist.
         for (pose in (nearColor + shapes.asSequence().take(90)).distinct()) {
             val native = pose.copy(x = pose.x * scale, y = pose.y * scale, width = pose.width * scale)
+            onInspect(native)
             inspect(original, native, features.raster.settings)?.let(accepted::add)
         }
     }
+    accepted += fadedGiveWay(original, features, metric, onInspect)
     return accepted
 }
 

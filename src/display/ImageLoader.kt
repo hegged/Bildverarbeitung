@@ -7,11 +7,12 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** Lädt die gespeicherten Pixel und wendet die JPEG-EXIF-Ausrichtung genau einmal an. */
-fun loadImage(file: File): BufferedImage {
+fun loadImage(file: File): BufferedImage = orient(file, ImageIO.read(file) ?: error("Unlesbares Bild: " + file.name))
+
+internal fun orient(file: File, image: BufferedImage): BufferedImage {
     val orientation = if (file.extension.equals("jpg", true) || file.extension.equals("jpeg", true)) {
         jpegOrientation(file)
     } else 1
-    val image = ImageIO.read(file) ?: error("Das Bildformat konnte nicht gelesen werden.")
     if (orientation == 1) return image
 
     val width = image.width

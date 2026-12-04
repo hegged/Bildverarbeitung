@@ -23,7 +23,7 @@ class Level(val w:Int,val h:Int,val factor:Int,gray:FloatArray){
 
 private const val POINTS=8
 /** Sieben bis acht innere Stützstellen je Seite meiden die gerundeten Modell-Ecken. */
-private class Outline(sign:Sign,val size:Int,val angle:Int){
+internal class Outline(sign:Sign,val size:Int,val angle:Int){
     val sides=sign.vertices.size
     val dx=IntArray(sides*POINTS); val dy=IntArray(dx.size)
     init {

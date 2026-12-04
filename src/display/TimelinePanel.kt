@@ -88,7 +88,7 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
         val followLatest = activeIndex == stages.lastIndex
         val index = stages.size
         stages = stages + stage
-        val title = stage.images.first().title.substringBefore(" ·")
+        val title = if (stage.images.size == 1) stage.images.first().title else stage.images.first().title.substringBefore(" ·")
         val button = JButton(title, ImageIcon(thumbnailIcon(stage))).apply {
             horizontalTextPosition = SwingConstants.CENTER
             verticalTextPosition = SwingConstants.BOTTOM
@@ -115,7 +115,7 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
         // Ein Schritt kann ein Bild oder zwei Vergleichsbilder enthalten.
         activeIndex = index
         val stage = stages[index]
-        stageTitle.text = stage.images.first().title.substringBefore(" ·")
+        stageTitle.text = if (stage.images.size == 1) stage.images.first().title else stage.images.first().title.substringBefore(" ·")
         counter.text = "Schritt ${index + 1} von ${stages.size}"
         previousButton.isEnabled = index > 0
         nextButton.isEnabled = index < stages.lastIndex
@@ -139,6 +139,10 @@ class TimelinePanel(private val onSelectionChanged: (Int, ProcessingStage) -> Un
         imageArea.revalidate()
         imageArea.repaint()
         track.repaint()
+        val active = thumbnails[index]
+        javax.swing.SwingUtilities.invokeLater {
+            if (activeIndex == index && active.parent === track) track.scrollRectToVisible(active.bounds)
+        }
         onSelectionChanged(index, stage)
     }
 }
