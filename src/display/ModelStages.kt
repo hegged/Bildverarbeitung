@@ -46,10 +46,10 @@ internal fun modelStages(
     val accepted = candidates(original, features, search, metric, inspected::add)
     val hits = uniqueHits(accepted)
     val counts = Sign.entries.joinToString("\n") { sign ->
-        "${sign.id}  ${sign.label}: ${inspected.count { it.sign == sign }} geprüft · ${accepted.count { it.pose.sign == sign }} innen bestätigt · ${hits.count { it.pose.sign == sign }} gemeldet"
+        "${sign.label}: ${inspected.count { it.sign == sign }} geprüft · ${accepted.count { it.pose.sign == sign }} innen bestätigt · ${hits.count { it.pose.sign == sign }} gemeldet"
     }
     val top = Sign.entries.flatMap { sign -> inspected.filter { it.sign == sign }.sortedByDescending { it.score }.take(3) }
-    stage("Formkandidaten", overlay(r.image, original.width, top.map { it to it.sign.id.toString() }, Color.ORANGE),
+    stage("Formkandidaten", overlay(r.image, original.width, top.map { it to it.sign.label }, Color.ORANGE),
         "Bis zu drei der am besten passenden geprüften Konturen je Typ sind eingezeichnet. Eine Kontur allein ist noch kein Treffer.\n$counts")
     // Im Original ausschneiden: Das kleine Zeichen im Hintergrund wäre im Arbeitsbild kaum lesbar.
     for ((index, hit) in hits.withIndex()) {
@@ -60,16 +60,16 @@ internal fun modelStages(
         val right = ceil(pose.x + margin).toInt().coerceIn(left + 1, original.width)
         val bottom = ceil(pose.y + margin).toInt().coerceIn(topEdge + 1, original.height)
         val crop = original.getSubimage(left, topEdge, right - left, bottom - topEdge)
-        val name = "Treffer ${index+1} (${pose.sign.id})"
+        val name = "Treffer ${index+1} (${pose.sign.label})"
         publish(ProcessingStage(listOf(StageImage("$name · Bildausschnitt", crop),
             StageImage("$name · Normzeichen", References.images.getValue(pose.sign))),
             "${pose.sign.label} · Mittelpunkt (${pose.x.roundToInt()}, ${pose.y.roundToInt()}), Modellbreite ${pose.width.roundToInt()} px im Original. " +
                 "Konturwert %.2f. ${hit.reason}: %.2f.".format(pose.score, hit.detail)))
     }
     val rows = hits.mapIndexed { i, h ->
-        "${i+1} · ${h.pose.sign.id} ${h.pose.sign.label}   |   Kontur %.2f   |   ${h.reason}: %.2f".format(h.pose.score, h.detail)
+        "${i+1} · ${h.pose.sign.label}   |   Kontur %.2f   |   ${h.reason}: %.2f".format(h.pose.score, h.detail)
     }
-    stage("Ergebnis", overlay(r.image, original.width, hits.mapIndexed { i, h -> h.pose to "${i+1} · ${h.pose.sign.id}" }, Color(72,255,190)),
+    stage("Ergebnis", overlay(r.image, original.width, hits.mapIndexed { i, h -> h.pose to "${i+1} · ${h.pose.sign.label}" }, Color(72,255,190)),
         if (hits.isEmpty()) "Kein Zielzeichen bestätigt.\n$counts" else "${hits.size} Treffer nach Zusammenführen überlappender Konturen.\n" + rows.joinToString("\n"))
 }
 

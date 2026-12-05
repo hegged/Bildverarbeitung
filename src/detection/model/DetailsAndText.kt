@@ -50,7 +50,9 @@ fun dice(intersection:Int,observed:Int,reference:Int)=if(reference==0 || observe
 /** Prüft den gesamten Modellbereich im Original. Helligkeitsschwellen richten sich nach dem lokalen 90%-Quantil.
  * Eine spätere Variante könnte pro Pixel eine eigene lokale Schwelle statt eines Werts pro Schild verwenden.
  */
-fun inspect(src:BufferedImage,p:Pose,cfg:Settings):Hit?{
+fun inspect(src:BufferedImage,p:Pose,cfg:Settings,allowFadedRoad:Boolean=false):Hit?{
+    if(p.sign==Sign.STOP && p.width<20) return null
+    if(p.sign==Sign.PRIORITY && p.width<30) return null
     val n=p.width.roundToInt().coerceIn(8,32)
     val pat=References.pattern(p.sign,n)
     val a=Math.toRadians(p.angle.toDouble()); val c=cos(a); val s=sin(a)
@@ -68,7 +70,7 @@ fun inspect(src:BufferedImage,p:Pose,cfg:Settings):Hit?{
     var acc=0; val high=bins.indexOfFirst{acc+=it;acc>=.9*visible}/31.0
     var red=0; var nr=0; var bright=0; var nw=0; var yellow=0; var ny=0; var dark=0; var darkCore=0
     val sectorRed=IntArray(3); val sectorN=IntArray(3)
-    var ringValue=0.0; var innerValue=0.0; var innerSat=0.0; var ringSat=0.0; var yellowSat=0.0; var rimYellow=0; var redStrong=0
+    var ringValue=0.0; var innerValue=0.0; var innerSat=0.0; var ringSat=0.0; var yellowSat=0.0; var rimYellow=0; var rimWarm=0; var yellowWarm=0; var redStrong=0; var ringYellow=0
     val ink=BooleanArray(n*n)
     for(i in pat.zone.indices){
         val z=pat.zone[i]; val h=values[i*3]*360; val sat=values[i*3+1]; val v=values[i*3+2]
@@ -76,26 +78,36 @@ fun inspect(src:BufferedImage,p:Pose,cfg:Settings):Hit?{
         val light=sat<.39 && v>=max(.14,.66*high)
         val black=v<=max(.10,.51*high)
         if(z==Pattern.RED){
-            nr++; ringValue+=v; ringSat+=sat; if ((h<24 || h>333) && sat>.3) redStrong++
+            nr++; ringValue+=v; ringSat+=sat; if ((h<24 || h>333) && sat>.3) redStrong++; if (h in 28f..72f && sat>.24) ringYellow++
             val sector=if(i/n<n*.18) 0 else if(i%n<n/2) 1 else 2
             sectorN[sector]++
             if((h<43 || h>=326) && sat>=.12 && v>=.12){red++;sectorRed[sector]++}
         }
-        if(z==Pattern.WHITE){nw++;innerValue+=v;innerSat+=sat;if(h in 28f..72f && sat>.24)rimYellow++;if(light)bright++;if(black)dark++}
-        if(z==Pattern.YELLOW){ny++;yellowSat+=sat;if(black) darkCore++;if(h in 28f..72f && sat>.24 && v>.13)yellow++}
+        if(z==Pattern.WHITE){nw++;innerValue+=v;innerSat+=sat;if(h in 28f..72f && sat>.24)rimYellow++;if((h<43 || h>=326) && sat>.22)rimWarm++;if(light)bright++;if(black)dark++}
+        if(z==Pattern.YELLOW){ny++;yellowSat+=sat;if(black) darkCore++;if((h<43 || h>=326) && sat>.24)yellowWarm++;if(h in 28f..72f && sat>.24 && v>.13)yellow++}
         ink[i]=if(p.sign==Sign.STOP) light && abs((i/n+.5)/n-.5)<.24 && abs((i%n+.5)/n-.5)<.46 else black && z!=Pattern.RED
     }
     fun ratio(a:Int,b:Int)=a.toDouble()/max(1,b)
     val white=ratio(bright,nw)
     val detail=when(p.sign){
         Sign.GIVE_WAY -> {
-            if(white<.78 || ratio(dark,nw)>.045 || ratio(red,nr)<.62 || ringSat/max(1,nr)-innerSat/max(1,nw)<.14 || (ratio(redStrong,nr)<.33 && ringValue/max(1,nr)>innerValue/max(1,nw)-.07) || sectorN.indices.any{ratio(sectorRed[it],sectorN[it])<.43} ||
+            if(white<.78 || ratio(dark,nw)>.045 || ratio(red,nr)<.62 || ratio(redStrong,nr)<.18 || ringSat/max(1,nr)-innerSat/max(1,nw)<.14 || (ratio(redStrong,nr)<.33 && ringValue/max(1,nr)>innerValue/max(1,nw)-.07) || sectorN.indices.any{ratio(sectorRed[it],sectorN[it])<.43} ||
                 innerValue/max(1,nw)<ringValue/max(1,nr)-.04) return null
             min(white,ratio(red,nr))
         }
-        Sign.PRIORITY_ROAD -> {if(ratio(darkCore,ny)>.045 || ratio(yellow,ny)<.75 || white<.63 || ratio(rimYellow,nw)>.23 || yellowSat/max(1,ny)-innerSat/max(1,nw)<.19) return null; min(white,ratio(yellow,ny))}
+        Sign.PRIORITY_ROAD -> {
+            val strict = ratio(darkCore,ny)<=.045 && ratio(yellow,ny)>=.75 && white>=.70 &&
+                ratio(rimYellow,nw)<=.23 && ratio(rimWarm,nw)<=.24 && yellowSat/max(1,ny)-innerSat/max(1,nw)>=.19
+            val faded = allowFadedRoad && p.width>=40 && ratio(darkCore,ny)<=.12 && ratio(yellow,ny)>=.72 &&
+                ratio(yellowWarm,ny)<=.20 && ratio(rimYellow,nw)<=.15 && ratio(rimWarm,nw)<=.15 &&
+                innerSat/max(1,nw)<=.20 && yellowSat/max(1,ny)-innerSat/max(1,nw)>=.07
+            val marked = allowFadedRoad && p.width>=60 && ratio(darkCore,ny)<=.30 && ratio(yellow,ny)>=.78 && white>=.75 && ratio(rimYellow,nw)<=.15 && yellowSat/max(1,ny)-innerSat/max(1,nw)>=.25
+            if(!strict && !faded && !marked) return null
+            if(strict) min(white,ratio(yellow,ny)) else ratio(yellow,ny)
+        }
         else -> {
-            if(p.sign==Sign.PRIORITY && white<.52) return null
+            if(p.sign==Sign.PRIORITY && (white<.52 || !((ratio(red,nr)>=.70 && ratio(rimWarm,nw)<=.25) || white>=.85))) return null
+            if(p.sign==Sign.STOP && (ratio(red,nr)<.55 || ratio(redStrong,nr)<.35 || ratio(ringYellow,nr)>.20)) return null
             val observed=ink.count{it}; val ref=pat.zone.count{it==Pattern.INK}
             if(ref<3 || observed<3 || observed.toDouble()/ref !in .48..1.9) return null
             var best=0.0
